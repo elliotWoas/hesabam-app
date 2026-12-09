@@ -1,4 +1,5 @@
 import { toFile } from "openai";
+import type { TranscriptionCreateParams } from "openai/resources/audio/transcriptions";
 import { getAvalAIClient, mapAvalAIError, type AvalAIClient } from "@/lib/avalai";
 import { requireAvalAIConfig } from "@/lib/env";
 import { AppError } from "@/lib/errors";
@@ -14,22 +15,30 @@ export interface TranscriptionResult {
 }
 
 export interface SttProvider {
-  transcribe(audio: ValidatedAudio): Promise<TranscriptionResult>;
+  transcribe(audio: ValidatedAudio, model?: string): Promise<TranscriptionResult>;
 }
 
-function supportsPromptParameter(model: string): boolean {
-  return !model.startsWith("scribe_");
-}
+function transcriptionOptions(
+  model: string
+): Pick<TranscriptionCreateParams, "response_format" | "language" | "prompt" | "chunking_strategy"> {
+  if (model === "gpt-4o-transcribe-diarize") {
+    return { response_format: "diarized_json", chunking_strategy: "auto", language: "fa" };
+  }
 
-function supportsPersianLanguageCode(model: string): boolean {
-  return !model.startsWith("scribe_");
+  if (model.startsWith("scribe_") || model === "gpt-transcribe") {
+    return { response_format: "json" };
+  }
+
+  return { response_format: "json", language: "fa", prompt: PERSIAN_FINANCE_STT_PROMPT };
 }
 
 export class AvalAISttProvider implements SttProvider {
   constructor(private readonly clientFactory: () => AvalAIClient = getAvalAIClient) {}
 
-  async transcribe(audio: ValidatedAudio): Promise<TranscriptionResult> {
-    const cfg = requireAvalAIConfig();
+  async transcribe(
+    audio: ValidatedAudio,
+    model = requireAvalAIConfig().sttModel
+  ): Promise<TranscriptionResult> {
     const client = this.clientFactory();
     const startedAt = Date.now();
 
@@ -39,13 +48,9 @@ export class AvalAISttProvider implements SttProvider {
       });
 
       const response = await client.audio.transcriptions.create({
-        model: cfg.sttModel,
+        model,
         file: uploadable,
-        response_format: "json",
-        ...(supportsPersianLanguageCode(cfg.sttModel) ? { language: "fa" } : {}),
-        ...(supportsPromptParameter(cfg.sttModel)
-          ? { prompt: PERSIAN_FINANCE_STT_PROMPT }
-          : {}),
+        ...transcriptionOptions(model),
       });
 
       const text = typeof response === "string" ? response : response.text ?? "";
@@ -63,7 +68,7 @@ export class AvalAISttProvider implements SttProvider {
 
       return {
         text: cleaned,
-        model: cfg.sttModel,
+        model,
         latencyMs: Date.now() - startedAt,
       };
     } catch (err) {
