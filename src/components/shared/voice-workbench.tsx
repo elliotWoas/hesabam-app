@@ -19,6 +19,7 @@ import { Button, Card } from "@/components/ui/primitives";
 import { useVoiceRecorder } from "@/hooks/use-voice-recorder";
 import { toPersianDigits } from "@/lib/persian";
 import type { AccountDto } from "@/modules/accounts/account.service";
+import { DEVELOPMENT_STT_MODELS } from "@/modules/ai/speech/stt-models";
 import type { DebtDto } from "@/modules/debts/debt.service";
 import type {
   EnrichedTransactionDraft,
@@ -35,6 +36,9 @@ type PipelineUiState =
   | "confirming"
   | "error";
 
+type SttRun = Pick<VoiceParseResult["metrics"], "sttModel" | "sttLatencyMs">;
+type TranscribedAudio = SttRun & { transcript: string };
+
 function formatTimer(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
@@ -48,11 +52,13 @@ export function VoiceWorkbench({
   initialDebts,
   defaultDate,
   maxDurationSeconds,
+  developmentSttModel,
 }: {
   initialAccounts: AccountDto[];
   initialDebts: DebtDto[];
   defaultDate: string;
   maxDurationSeconds: number;
+  developmentSttModel: string | null;
 }) {
   const router = useRouter();
   const recorder = useVoiceRecorder(maxDurationSeconds);
@@ -68,6 +74,9 @@ export function VoiceWorkbench({
     crypto.randomUUID()
   );
   const [confirmMessage, setConfirmMessage] = useState<string | null>(null);
+  const [sttModel, setSttModel] = useState("");
+  const [lastSttRun, setLastSttRun] = useState<SttRun | null>(null);
+  const [pendingTranscription, setPendingTranscription] = useState<TranscribedAudio | null>(null);
 
   const effectiveState: PipelineUiState =
     recorder.status === "recording"
@@ -85,13 +94,18 @@ export function VoiceWorkbench({
 
   async function handleAnalyzeAudio() {
     if (!recorder.audioFile) return;
+    const failureState = pipelineState === "review" ? "review" : "error";
     setPipelineError(null);
+    setPendingTranscription(null);
     setConfirmMessage(null);
     setPipelineState("uploading");
 
     try {
       const form = new FormData();
       form.append("audio", recorder.audioFile);
+      if (developmentSttModel && sttModel) {
+        form.append("sttModel", sttModel);
+      }
       if (recorder.durationSeconds > 0) {
         form.append("durationSeconds", String(recorder.durationSeconds));
       }
@@ -105,11 +119,15 @@ export function VoiceWorkbench({
       const json = (await res.json()) as {
         ok: boolean;
         data?: VoiceParseResult;
-        error?: { message: string };
+        error?: {
+          message: string;
+          details?: { transcribedAudio?: TranscribedAudio };
+        };
       };
 
       if (!res.ok || !json.ok || !json.data) {
-        setPipelineState("error");
+        setPendingTranscription(json.error?.details?.transcribedAudio ?? null);
+        setPipelineState(failureState);
         setPipelineError(
           json.error?.message ?? "در پردازش صوت مشکلی پیش آمد."
         );
@@ -117,18 +135,24 @@ export function VoiceWorkbench({
       }
 
       setTranscript(json.data.transcript);
+      if (developmentSttModel) {
+        setLastSttRun(json.data.metrics);
+        setShowTranscript(true);
+      }
       setDrafts(json.data.drafts);
       setQuestions(json.data.questions);
       setIdempotencyKey(crypto.randomUUID());
       setPipelineState("review");
     } catch {
-      setPipelineState("error");
+      setPipelineState(failureState);
       setPipelineError("ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.");
     }
   }
 
-  async function handleReExtractFromTranscript() {
-    if (!transcript.trim()) return;
+  async function handleReExtractFromTranscript(audio?: TranscribedAudio) {
+    const text = audio?.transcript ?? transcript;
+    if (!text.trim()) return;
+    const failureState = pipelineState === "review" ? "review" : "error";
     setPipelineError(null);
     setConfirmMessage(null);
     setPipelineState("analyzing");
@@ -137,7 +161,7 @@ export function VoiceWorkbench({
       const res = await fetch("/api/voice/extract", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ transcript }),
+        body: JSON.stringify({ transcript: text }),
       });
 
       const json = (await res.json()) as {
@@ -147,19 +171,25 @@ export function VoiceWorkbench({
       };
 
       if (!res.ok || !json.ok || !json.data) {
-        setPipelineState("error");
+        setPipelineState(failureState);
         setPipelineError(
           json.error?.message ?? "در تحلیل مجدد متن مشکلی پیش آمد."
         );
         return;
       }
 
+      setTranscript(json.data.transcript);
+      setPendingTranscription(null);
+      if (audio && developmentSttModel) {
+        setLastSttRun(audio);
+        setShowTranscript(true);
+      }
       setDrafts(json.data.drafts);
       setQuestions(json.data.questions);
       setIdempotencyKey(crypto.randomUUID());
       setPipelineState("review");
     } catch {
-      setPipelineState("error");
+      setPipelineState(failureState);
       setPipelineError("ارتباط با سرور برقرار نشد.");
     }
   }
@@ -276,6 +306,8 @@ export function VoiceWorkbench({
       setDrafts([]);
       setQuestions([]);
       setTranscript("");
+      setLastSttRun(null);
+      setPendingTranscription(null);
       recorder.resetRecording();
       setPipelineState("idle");
       router.refresh();
@@ -293,6 +325,8 @@ export function VoiceWorkbench({
     setPipelineError(null);
     setConfirmMessage(null);
     setTranscript("");
+    setLastSttRun(null);
+    setPendingTranscription(null);
     setDrafts([]);
     setQuestions([]);
     setIdempotencyKey(crypto.randomUUID());
@@ -305,6 +339,38 @@ export function VoiceWorkbench({
         <p className="mt-1 max-w-md text-xs text-stone-500">
           طبیعی صحبت کنید؛ مثلاً: «سیصد هزار تومن از مهر بستنی خریدم و علی دو میلیون بهم قرض داد»
         </p>
+
+        {developmentSttModel && (
+          <div className="mt-4 w-full max-w-md space-y-2 text-right">
+            <label className="block space-y-1 text-xs font-medium text-stone-700">
+              <span>مدل تبدیل گفتار (توسعه)</span>
+              <select
+                dir="ltr"
+                value={sttModel}
+                onChange={(event) => setSttModel(event.target.value)}
+                disabled={
+                  effectiveState === "recording" ||
+                  effectiveState === "uploading" ||
+                  effectiveState === "analyzing" ||
+                  effectiveState === "confirming"
+                }
+                className="min-h-11 w-full rounded-xl border border-stone-200 bg-white px-3 text-sm text-stone-900 focus-visible:outline-2 focus-visible:outline-teal-700 disabled:opacity-50"
+              >
+                <option value="">{developmentSttModel} (پیش‌فرض)</option>
+                {DEVELOPMENT_STT_MODELS.filter((model) => model !== developmentSttModel).map(
+                  (model) => <option key={model} value={model}>{model}</option>
+                )}
+                <option disabled>gemini-decision-1 (مدل تصمیم‌گیری)</option>
+              </select>
+            </label>
+            {effectiveState === "review" && recorder.audioFile && (
+              <Button size="sm" variant="secondary" onClick={handleAnalyzeAudio}>
+                <RefreshCw className="h-4 w-4" />
+                تحلیل دوبارهٔ همین صدا
+              </Button>
+            )}
+          </div>
+        )}
 
         {/* Idle & Recording primary mic trigger */}
         {(effectiveState === "idle" || effectiveState === "error") && (
@@ -407,12 +473,24 @@ export function VoiceWorkbench({
             className="mt-4 w-full max-w-lg rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-right text-xs text-rose-800"
           >
             <p>{recorder.errorMessage || pipelineError}</p>
-            {transcript && (
+            {pendingTranscription && (
+              <textarea
+                aria-label="متن پیاده‌شده برای تلاش دوباره"
+                rows={2}
+                value={pendingTranscription.transcript}
+                onChange={(event) => setPendingTranscription({
+                  ...pendingTranscription,
+                  transcript: event.target.value,
+                })}
+                className="mt-2 w-full rounded-lg border border-stone-200 bg-white p-2 text-stone-800"
+              />
+            )}
+            {(pendingTranscription?.transcript ?? transcript).trim() && (
               <Button
                 size="sm"
                 variant="secondary"
                 className="mt-2"
-                onClick={handleReExtractFromTranscript}
+                onClick={() => handleReExtractFromTranscript(pendingTranscription ?? undefined)}
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>تحلیل مجدد متن بدون ضبط دوباره</span>
@@ -443,6 +521,12 @@ export function VoiceWorkbench({
               <p className="text-xs text-stone-500">
                 قبل از ثبت نهایی، مبالغ و حساب‌ها را بررسی یا ویرایش کنید.
               </p>
+              {lastSttRun && (
+                <p className="mt-1 text-xs text-stone-500">
+                  مدل نتیجه <bdi>{lastSttRun.sttModel}</bdi> ·{" "}
+                  {toPersianDigits(lastSttRun.sttLatencyMs)} میلی‌ثانیه
+                </p>
+              )}
             </div>
             <button
               type="button"
@@ -470,7 +554,7 @@ export function VoiceWorkbench({
                 <Button
                   size="sm"
                   variant="secondary"
-                  onClick={handleReExtractFromTranscript}
+                  onClick={() => handleReExtractFromTranscript()}
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   <span>تحلیل مجدد از روی متن</span>
