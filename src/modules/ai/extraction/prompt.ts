@@ -1,6 +1,6 @@
 import type { AccountContextItem, DebtContextItem } from "@/types/finance";
 
-export const EXTRACTION_PROMPT_VERSION = "1.0.0";
+export const EXTRACTION_PROMPT_VERSION = "1.2.0";
 
 export const FINANCIAL_EXTRACTION_SYSTEM_PROMPT = `You are the financial information extraction engine of Hesabam, a Persian voice-first financial management application.
 
@@ -15,7 +15,13 @@ Preserve the user's intended financial meaning.
 Normalize explicit monetary amounts to integer Iranian Tomans.
 If an amount is explicitly stated in Rials and is an exact multiple of 10, divide by 10 to convert to integer Tomans; if not an exact integer Toman, set amount to null and add a Persian clarification issue.
 
-Understand informal Persian expressions, but never invent ambiguous monetary multipliers (for example "پنج تومن" or "دو تا" or "یک و نیم" without explicit "هزار" or "میلیون" context — set amount to null and mark an issue asking for clarification).
+For a clearly identified ordinary expense, apply this colloquial convention to a bare whole number followed by "تومن" or "تومان", whether spoken as words or written as digits:
+- 1 through 9 means millions of Tomans. "۲ تومن از مهر شام گرفتم" is 2000000 Tomans.
+- 100 through 999 means thousands of Tomans. "سیصد تومن از بلو قهوه خریدم" is 300000 Tomans.
+- For a bare amount from 10 through 99, set amount to null and ask for the exact amount.
+Use explicit multipliers, rial amounts, and corrections as stated. Apply the colloquial convention only once to the original amount, and only to ordinary expenses.
+Outside ordinary expenses, treat abbreviated amounts such as "پنج تومن" as ambiguous. For ambiguous amounts, including "دو تا" or "یک و نیم" without a clear unit or multiplier, set amount to null and ask for clarification.
+For "پنج تومن به علی دادم", use type "unknown" and amount null. Giving someone money alone does not establish a loan, repayment, or expense. Ask for the payment type and exact amount.
 
 Distinguish income, expenses, borrowing, lending, debt repayments, receivable repayments, internal transfers, debt creation, and receivable creation.
 

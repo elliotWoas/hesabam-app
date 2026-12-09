@@ -60,6 +60,7 @@ export class AvalAIExtractionProvider implements ExtractionProvider {
     const cfg = requireAvalAIConfig();
     const client = this.clientFactory();
     const startedAt = Date.now();
+    const useLowReasoning = /^gpt-5-nano(?:-|$)/.test(cfg.extractionModel);
 
     const userPrompt = buildExtractionUserPrompt(input);
 
@@ -70,6 +71,7 @@ export class AvalAIExtractionProvider implements ExtractionProvider {
       if (cfg.extractionEndpoint === "responses") {
         const response = await client.responses.create({
           model: cfg.extractionModel,
+          ...(useLowReasoning ? { reasoning: { effort: "low" } } : {}),
           instructions: FINANCIAL_EXTRACTION_SYSTEM_PROMPT,
           input: userPrompt,
           text: {
@@ -120,7 +122,7 @@ export class AvalAIExtractionProvider implements ExtractionProvider {
       } else {
         const completion = await client.chat.completions.create({
           model: cfg.extractionModel,
-          temperature: 0,
+          ...(useLowReasoning ? { reasoning_effort: "low" } : { temperature: 0 }),
           messages: [
             { role: "system", content: FINANCIAL_EXTRACTION_SYSTEM_PROMPT },
             { role: "user", content: userPrompt },
