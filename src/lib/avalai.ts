@@ -21,7 +21,7 @@ export function getAvalAIClient(): OpenAI {
     apiKey: cfg.apiKey,
     baseURL: cfg.baseURL,
     timeout: cfg.timeoutMs,
-    maxRetries: 1,
+    maxRetries: 0,
   });
 
   cachedClient = {
@@ -73,7 +73,12 @@ export function mapAvalAIError(err: unknown, stage: "stt" | "extraction"): AppEr
         cause: err,
       });
     }
-    if (status === 404) {
+    if (
+      status === 404 ||
+      (stage === "stt" &&
+        status === 400 &&
+        /requested model .*not supported by .*audio\/transcriptions/i.test(err.message))
+    ) {
       return new AppError({
         code: "AI_MODEL_UNAVAILABLE",
         message: `AvalAI model unavailable (${status})`,

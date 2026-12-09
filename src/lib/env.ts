@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_STT_MODEL } from "@/modules/ai/speech/stt-models";
 
 const ExtractionEndpointSchema = z.enum(["responses", "chat_completions"]);
 
@@ -17,7 +18,7 @@ const EnvSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .default("groq.whisper-large-v3-turbo"),
+    .default(DEFAULT_STT_MODEL),
   AVALAI_EXTRACTION_MODEL: z.string().trim().min(1).default("gpt-5-nano"),
   AVALAI_EXTRACTION_ENDPOINT: ExtractionEndpointSchema.default("responses"),
   AVALAI_REQUEST_TIMEOUT_MS: z.coerce
