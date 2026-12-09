@@ -30,7 +30,7 @@ UI Components / Next.js Route Handlers
 - `src/modules/ai/`:
   - `speech/audio-validation.ts`: Size (`100B`–`10MB`), duration, MIME/extension, and container magic-byte checks.
   - `speech/stt.service.ts`: AvalAI `POST /v1/audio/transcriptions` client wrapper.
-  - `extraction/prompt.ts` & `schema.ts`: Versioned Persian system prompt (`1.0.0`) and strict JSON Schema.
+  - `extraction/prompt.ts` & `schema.ts`: Versioned Persian system prompt and strict JSON Schema.
   - `extraction/extraction.service.ts`: AvalAI `/v1/responses` and `/v1/chat/completions` client wrapper.
   - `voice.service.ts`: Pipeline coordinator (`processVoiceToDrafts`, `extractFromTranscript`).
 - `src/modules/reports/`: Deterministic ledger aggregation (`summary.service.ts`), Wednesday weekly report job (`weekly-report.service.ts`), `WeeklyReportModel`, and `sms.adapter.ts`.
@@ -44,7 +44,7 @@ Browser Audio (MediaRecorder / File)
         ↓
 Audio Validation (size, duration, MIME/ext, magic bytes)
         ↓
-AvalAI Speech-to-Text (/v1/audio/transcriptions, language="fa")
+AvalAI Speech-to-Text (/v1/audio/transcriptions, model-specific options)
         ↓
 Persian Transcript (not persisted permanently)
         ↓

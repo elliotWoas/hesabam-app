@@ -68,7 +68,7 @@ Nothing is written to MongoDB until the user explicitly confirms the reviewed ba
    | `AUTH_URL` | Recommended | `http://localhost:3000` | Public origin used for CSRF host validation |
    | `AVALAI_API_KEY` | Yes (for AI) | — | Server-only AvalAI API key (never expose via `NEXT_PUBLIC_*`) |
    | `AVALAI_BASE_URL` | No | `https://api.avalai.ir/v1` | AvalAI OpenAI-compatible gateway URL |
-   | `AVALAI_STT_MODEL` | No | `groq.whisper-large-v3-turbo` | Speech-to-Text model identifier |
+   | `AVALAI_STT_MODEL` | No | `scribe_v2` | Default speech-to-text model |
    | `AVALAI_EXTRACTION_MODEL` | No | `gpt-5-nano` | Financial extraction model identifier |
    | `AVALAI_EXTRACTION_ENDPOINT` | No | `responses` | Extraction endpoint (`responses` or `chat_completions`) |
    | `AVALAI_REQUEST_TIMEOUT_MS` | No | `30000` | Upstream AI request timeout in milliseconds (`1000`–`120000`) |
@@ -96,7 +96,11 @@ Nothing is written to MongoDB until the user explicitly confirms the reviewed ba
 | `npm run start` | Start built production server |
 | `npm run test:e2e` | Start `MongoMemoryReplSet` + `next start` on port `3100` and run Playwright mobile RTL tests |
 | `npm run avalai:discover` | List STT/extraction models from AvalAI (requires `AVALAI_API_KEY`; pass `-- --probe` to test structured output) |
-| `npm run avalai:eval` | Run the 50-case Persian extraction evaluation against live AvalAI (requires `AVALAI_API_KEY`) |
+| `npm run avalai:eval` | Run the Persian extraction evaluation against live AvalAI (requires `AVALAI_API_KEY`) |
+
+In development, the voice workbench lets you record or upload once and reprocess
+the same audio with another supported AvalAI speech-to-text model. The preview
+shows the model and transcription latency for the current result.
 
 ---
 
@@ -138,6 +142,6 @@ Hesabam V1 is designed for a conventional Node.js deployment (`next build` + `ne
 
 ## Known Limitations
 
-- **Live AvalAI & SMS Credentials**: Live AvalAI transcription/extraction and live SMS gateway delivery are not verified in this environment because `AVALAI_API_KEY` and live `SMS_API_KEY` / `SMS_WEBHOOK_URL` values are not provisioned here. Automated tests use deterministic test doubles and `TestSmsAdapter`.
+- **Live AI and SMS evaluation**: Automated tests use deterministic doubles and `TestSmsAdapter`. Use the extraction evaluation and your own Persian recordings to measure live AI quality. SMS delivery requires a configured gateway.
 - **Offline Usage**: Voice transcription and LLM extraction require internet connectivity. The Service Worker caches only static assets and intentionally never caches `/api/` or authentication responses.
 - **Single-Instance Rate Limiting**: `src/lib/rate-limit.ts` uses an in-memory sliding window suitable for a single Node.js instance; multi-instance horizontal scaling would require moving rate-limit state to a shared store.

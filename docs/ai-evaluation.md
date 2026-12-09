@@ -13,10 +13,10 @@ All model identifiers, supported endpoints, and USD rates below were verified ag
 
 | Model ID | Provider Route | Verified AvalAI Rate | Capabilities & Notes |
 | --- | --- | --- | --- |
-| **`groq.whisper-large-v3-turbo`** *(V1 default)* | Groq / Whisper | `$0.00001111 / sec` (`~$0.00067 / min`) | Lowest cost and low latency; supports `language: "fa"` and short Persian glossary `prompt`. |
+| `groq.whisper-large-v3-turbo` | Groq / Whisper | `$0.00001111 / sec` (`~$0.00067 / min`) | Lowest cost and low latency; supports `language: "fa"` and short Persian glossary `prompt`. |
 | `groq.whisper-large-v3` | Groq / Whisper | `$0.000031 / sec` (`~$0.00186 / min`) | Higher-capacity Whisper route to evaluate if `turbo` struggles on noisy audio. |
 | `gpt-4o-mini-transcribe` | OpenAI | `$0.00005 / sec` (`~$0.003 / min`) | Supports `language`, `prompt`, and `json`/`text` output. |
-| `scribe_v2` | ElevenLabs | `$0.000062 / sec` (`~$0.00372 / min`) | Supported on `/v1/audio/transcriptions`; `stt.service.ts` omits OpenAI-specific `prompt` for `scribe_*` routes. |
+| **`scribe_v2`** *(default)* | ElevenLabs | `$0.000062 / sec` (`~$0.00372 / min`) | Supported on `/v1/audio/transcriptions`; the adapter uses the provider's language detection. |
 | `gpt-transcribe` | OpenAI | `$0.000075 / sec` (`~$0.0045 / min`) | Higher-cost OpenAI transcription option. |
 | `whisper-1` | OpenAI | `$0.0001 / sec` (`~$0.006 / min`) | Broad legacy Whisper fallback. |
 
@@ -40,7 +40,7 @@ All model identifiers, supported endpoints, and USD rates below were verified ag
 
 1. **Two-Model Separation**: Separating STT (`/v1/audio/transcriptions`) from structured JSON extraction (`/v1/responses` or `/v1/chat/completions`) keeps each stage inspectable, allows retrying extraction on a corrected transcript without re-transcribing audio (`/api/voice/extract`), and lets either model be swapped via `.env` without touching domain or UI code.
 2. **Default Choices**:
-   - `groq.whisper-large-v3-turbo` minimizes per-minute voice cost (`~$0.00067/min`) while supporting `language: "fa"` and the Iranian banking vocabulary `prompt`.
+   - `scribe_v2` is the project default. Use the development voice workbench to compare transcription quality and latency with the same recording.
    - `gpt-5-nano` minimizes token cost (`$0.05` input / `$0.40` output per 1M tokens) and supports AvalAI's recommended `/v1/responses` `json_schema` strict structured outputs.
 3. **Zero Unnecessary AI Calls**: Totals, account balances, account alias matching, debt matching, and weekly reports are 100% deterministic in TypeScript/MongoDB.
 
@@ -48,13 +48,14 @@ All model identifiers, supported endpoints, and USD rates below were verified ag
 
 ## 3. Evaluation Dataset & Benchmark Harness
 
-The evaluation dataset in [tests/fixtures/persian-eval-cases.ts](file:///c:/Users/keyhan/Documents/WindowsPowerShell/hesabam-app/tests/fixtures/persian-eval-cases.ts) contains **50 representative Persian financial transcripts** covering:
+The evaluation dataset in [tests/fixtures/persian-eval-cases.ts](../tests/fixtures/persian-eval-cases.ts) contains **52 representative Persian financial transcripts** covering:
 
 - Mandatory Acceptance Cases A–F and I (ordinary expense, borrowed money vs income, internal transfer, partial debt repayment, ambiguous `"پنج تومن"`, 3-event compound sentence, non-financial greeting)
 - Ordinary income, cash expenses, lending, receivable repayments, debt/receivable creation without cash movement
 - Explicit Rial-to-Toman conversion (`۴ میلیون ریال -> 400,000 تومان`)
 - Self-interruptions and mid-sentence amount corrections
 - Ambiguous multipliers (`"دو تا دادم سوپرمارکت"`)
+- Colloquial expense amounts (`۲ تومن → ۲٬۰۰۰٬۰۰۰ تومان`, `سیصد تومن → ۳۰۰٬۰۰۰ تومان`)
 
 ### Running Model Discovery & Live Evaluation
 
@@ -66,7 +67,7 @@ Once `AVALAI_API_KEY` is configured in `.env.local` or the shell environment:
    npm run avalai:discover -- --probe
    ```
 
-2. Run the 50-case extraction benchmark (`EVAL_LIMIT=10` can be set for a quick smoke run):
+2. Run the extraction benchmark (`EVAL_LIMIT=10` can be set for a quick smoke run):
 
    ```bash
    npm run avalai:eval
@@ -87,4 +88,4 @@ Once `AVALAI_API_KEY` is configured in `.env.local` or the shell environment:
 | --- | --- | --- |
 | Offline pipeline, audio validation, Zod Level A/B, account/debt matching | **Verified** | `tests/unit/voice-pipeline.test.ts`, `tests/unit/validation.test.ts`, `tests/unit/account-matching.test.ts` |
 | End-to-end persistence, idempotency, anti-double-counting, auth guards | **Verified** | `tests/integration/finance-domain.test.ts`, `tests/integration/api-auth-guards.test.ts`, `tests/integration/weekly-reports.test.ts`, `tests/e2e/hesabam.spec.ts` |
-| Live AvalAI STT & Extraction accuracy / latency | **Not yet verified** | Pending `AVALAI_API_KEY` provisioning in deployment/evaluation environment |
+| Live AvalAI STT & Extraction accuracy / latency | **Full evaluation pending** | A short synthetic recording can verify connectivity. Use representative Persian recordings and the extraction benchmark to assess quality. |
