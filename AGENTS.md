@@ -15,3 +15,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Graphify
+
+- Start codebase and architecture questions with `graphify query "<question>"` or `graphify-out/GRAPH_REPORT.md`. Verify behavior in the source files before making changes.
+- After changing code, run `graphify update .` from the repository root. After changing project documentation, use the Graphify skill to refresh the semantic index.
+- If `graphify-out/graph.json` is missing, use the Graphify skill to build it. `.graphifyignore` defines the repository's scan exclusions.

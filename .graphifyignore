@@ -1,0 +1,17 @@
+# Generated output and dependencies
+/graphify-out/
+/node_modules/
+/.next/
+/out/
+/build/
+/coverage/
+/playwright-report/
+/test-results/
+/next-env.d.ts
+*.tsbuildinfo
+
+# Local secrets, tooling instructions, and non-source assets
+.env*
+/AGENTS.md
+/package-lock.json
+/public/icons/

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AppError } from "@/lib/errors";
 import { processVoiceToDrafts } from "@/modules/ai/voice.service";
 import {
   EVAL_ACCOUNTS,
@@ -130,7 +131,39 @@ describe("voice-to-drafts AI pipeline (deterministic test doubles)", () => {
     expect(sttCalled).toBe(false);
   });
 
-  it("contains 50 Persian evaluation cases", () => {
-    expect(PERSIAN_EVAL_CASES).toHaveLength(50);
+  it("returns the transcript when extraction times out so it can be retried on its own", async () => {
+    const transcript = PERSIAN_EVAL_CASES[0]!.transcript;
+
+    await expect(processVoiceToDrafts({
+      audioFile: makeFakeWebmFile(),
+      accounts: EVAL_ACCOUNTS,
+      debts: EVAL_DEBTS,
+      deps: {
+        sttProvider: {
+          async transcribe() {
+            return { text: transcript, model: "mock-stt", latencyMs: 42 };
+          },
+        },
+        extractionProvider: {
+          async extract() {
+            throw new AppError({
+              code: "AI_TIMEOUT",
+              message: "Extraction timed out",
+              userMessage: "زمان تحلیل به پایان رسید.",
+              statusCode: 504,
+              retryable: true,
+            });
+          },
+        },
+      },
+    })).rejects.toMatchObject({
+      code: "AI_TIMEOUT",
+      statusCode: 504,
+      details: { transcribedAudio: { transcript, sttModel: "mock-stt", sttLatencyMs: 42 } },
+    });
+  });
+
+  it("contains 52 Persian evaluation cases", () => {
+    expect(PERSIAN_EVAL_CASES).toHaveLength(52);
   });
 });

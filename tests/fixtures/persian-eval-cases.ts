@@ -508,7 +508,7 @@ export const PERSIAN_EVAL_CASES: EvalCase[] = [
   },
 ];
 
-// Extend programmatically generated deterministic realistic variants for full 50-case evaluation coverage
+// Additional evaluation cases with one transaction or no financial event.
 const EXTRA_VARIANTS: Array<[string, EvalCase["category"], ExtractionResponse["transactions"][number]]> = [
   ["eval-21", "ordinary_expense", makeDraft({ type: "expense", amount: 180_000, sourceAccount: "مهر", category: "دارو و درمان", description: "خرید دارو از داروخانه", sourceText: "صد و هشتاد هزار تومن از مهر دارو خریدم" })],
   ["eval-22", "ordinary_expense", makeDraft({ type: "expense", amount: 1_200_000, sourceAccount: "پاسارگاد", category: "پوشاک", description: "خرید کفش", sourceText: "یک میلیون و دویست از پاسارگاد کفش خریدم" })],
@@ -540,6 +540,8 @@ const EXTRA_VARIANTS: Array<[string, EvalCase["category"], ExtractionResponse["t
   ["eval-48", "lent", makeDraft({ type: "lent", amount: 600_000, sourceAccount: "بلو", counterparty: "نرگس", category: "قرض", description: "قرض به نرگس", sourceText: "۶۰۰ هزار تومن از بلو به نرگس قرض دادم" })],
   ["eval-49", "ordinary_expense", makeDraft({ type: "expense", amount: 270_000, sourceAccount: "ملت", category: "سرگرمی", description: "بلیط سینما", sourceText: "۲۷۰ هزار تومن از ملت بلیط سینما خریدم" })],
   ["eval-50", "non_financial", makeDraft({ type: "unknown", amount: null, description: "گفتگوی غیرمالی", sourceText: "بذار ببینم چی میخواستم بگم" })],
+  ["expense-colloquial-millions", "ordinary_expense", makeDraft({ type: "expense", amount: 2_000_000, sourceAccount: "مهر", description: "خرید شام", sourceText: "۲ تومن از مهر برای شام دادم" })],
+  ["expense-colloquial-thousands", "ordinary_expense", makeDraft({ type: "expense", amount: 300_000, sourceAccount: "بلو", description: "خرید قهوه", sourceText: "سیصد تومن از بلو قهوه گرفتم" })],
 ];
 
 for (const [id, category, tx] of EXTRA_VARIANTS) {
