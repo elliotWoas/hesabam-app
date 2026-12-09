@@ -66,6 +66,7 @@ export default async function HomePage() {
         initialDebts={debts}
         defaultDate={defaultDate}
         maxDurationSeconds={env.MAX_AUDIO_DURATION_SECONDS}
+        developmentSttModel={env.NODE_ENV === "development" ? env.AVALAI_STT_MODEL : null}
       />
 
       {/* Concise Financial Summary */}
